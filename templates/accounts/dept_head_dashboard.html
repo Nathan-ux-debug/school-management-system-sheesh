@@ -1,0 +1,58 @@
+{% extends 'base_portal.html' %}
+{% block title %}Department Head Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Department Overview: {{ dept_name }}</h2>
+        <p class="text-muted mb-0">Faculty roster, offered courses, and active sections.</p>
+    </div>
+    <a href="{% url 'enrollment_manage' %}" class="btn btn-primary btn-sm">Manage Courses & Sections</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="sms-stat-card"><div class="sms-stat-label">Faculty Members</div><div class="sms-stat-value">{{ teachers.count }}</div></div></div>
+    <div class="col-md-4"><div class="sms-stat-card"><div class="sms-stat-label">Courses</div><div class="sms-stat-value">{{ courses.count }}</div></div></div>
+    <div class="col-md-4"><div class="sms-stat-card"><div class="sms-stat-label">Active Sections</div><div class="sms-stat-value">{{ sections.count }}</div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Department Faculty</h5>
+            <ul class="list-group list-group-flush">
+                {% for t in teachers %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <div>
+                        <div class="fw-semibold">{{ t.user.get_full_name }} ({{ t.employee_id }})</div>
+                        <small class="text-muted">{{ t.specialization }}</small>
+                    </div>
+                    <span class="badge bg-light text-dark border">{{ t.sections.count }} section(s)</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item px-0 text-muted">No faculty found for this department.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Active Sections</h5>
+            <ul class="list-group list-group-flush">
+                {% for s in sections %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <div>
+                        <div class="fw-semibold">{{ s }} — {{ s.course.course_name }}</div>
+                        <small class="text-muted">{{ s.teacher.user.get_full_name|default:"Unassigned" }} | {{ s.enrolled_count }}/{{ s.max_students }}</small>
+                    </div>
+                    <a href="{% url 'section_roster' s.id %}" class="btn btn-outline-primary btn-sm">Roster</a>
+                </li>
+                {% empty %}
+                <li class="list-group-item px-0 text-muted">No active sections in this department.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

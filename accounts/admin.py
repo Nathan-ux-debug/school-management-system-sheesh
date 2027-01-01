@@ -1,12 +1,14 @@
 # accounts/admin.py - COMPLETE ONE-STEP CREATION FOR ALL PROFILES
-from django.contrib import admin
-from django.utils.html import format_html
+from django.contrib import admin, messages
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
+from django.utils.html import format_html
 from django import forms
 from unfold.admin import ModelAdmin
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from .models import RegistrationCode, PendingRegistration
 from .models import (
-    User, StudentProfile, TeacherProfile, 
+    User, StudentProfile, TeacherProfile, GuardianProfile,
     RegistrarProfile, DepartmentHeadProfile, SystemAdminProfile,
     SecurityProfile, MaintenanceProfile, ClinicProfile
 )
@@ -125,7 +127,7 @@ class DepartmentHeadProfileForm(BaseProfileForm):
                   'can_manage_faculty', 'can_approve_courses', 'can_view_dept_reports', 'is_active']
     
     def get_user_type(self):
-        return 'department_head'
+        return 'dept_head'
 
 
 class SystemAdminProfileForm(BaseProfileForm):
@@ -164,6 +166,26 @@ class ClinicProfileForm(BaseProfileForm):
     
     def get_user_type(self):
         return 'clinic'
+
+
+class GuardianProfileForm(BaseProfileForm):
+    """Admin form for creating and editing GuardianProfile with linked User."""
+    class Meta:
+        model = GuardianProfile
+        fields = [
+            'relationship', 'students',
+            'can_view_grades', 'can_view_attendance', 'can_view_finance',
+            'is_active',
+        ]
+
+    def get_user_type(self):
+        return 'guardian'
+
+    def save(self, commit=True):
+        profile = super().save(commit=commit)
+        if commit:
+            self.save_m2m()
+        return profile
 
 
 # ============================================
@@ -446,30 +468,97 @@ class ClinicProfileAdmin(ColoredProfileAdmin):
 
 
 # ============================================
+# GUARDIAN ADMIN
+# ============================================
+
+@admin.register(GuardianProfile)
+class GuardianProfileAdmin(ColoredProfileAdmin):
+    """Admin configuration for Parent / Guardian profiles."""
+    form = GuardianProfileForm
+    list_display = ['colored_name', 'get_email', 'relationship', 'status_badge']
+    list_filter = ['relationship', 'is_active']
+    search_fields = ['user__first_name', 'user__last_name', 'user__email', 'relationship']
+    filter_horizontal = ['students']
+
+    fieldsets = (
+        ('👤 User Account', {
+            'fields': ('username', 'password', 'first_name', 'last_name', 'email')
+        }),
+        ('👨‍👩‍👧 Guardian Information', {
+            'fields': ('relationship', 'students', 'is_active')
+        }),
+        ('🔐 Visibility Permissions', {
+            'fields': ('can_view_grades', 'can_view_attendance', 'can_view_finance'),
+        }),
+    )
+
+    def get_color(self):
+        return '#0ea5e9'
+
+    def get_icon(self):
+        return '👨‍👩‍👧'
+
+
+# ============================================
 # USER ADMIN (For managing existing users)
 # ============================================
 
 @admin.register(User)
-class UserAdmin(ModelAdmin):
+class UserAdmin(BaseUserAdmin, ModelAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_password_form = AdminPasswordChangeForm
     list_display = ['username', 'email', 'first_name', 'last_name', 'user_type', 'is_active']
     list_filter = ['user_type', 'is_active', 'is_staff']
     search_fields = ['username', 'email', 'first_name', 'last_name']
-    
+
     fieldsets = (
         ('Account Info', {
             'fields': ('username', 'password', 'email')
         }),
         ('Personal Info', {
-            'fields': ('first_name', 'last_name')
+            'fields': ('first_name', 'last_name', 'phone_number', 'date_of_birth', 'address', 'profile_picture')
         }),
-        ('User Type', {
-            'fields': ('user_type',)
+        ('User Type & Biometrics', {
+            'fields': ('user_type', 'biometric_id')
         }),
         ('Permissions', {
             'fields': ('is_active', 'is_staff', 'is_superuser'),
             'classes': ('collapse',)
         }),
     )
+
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('username', 'email', 'first_name', 'last_name', 'user_type', 'password1', 'password2'),
+        }),
+    )
+
+
+@admin.register(PendingRegistration)
+class PendingRegistrationAdmin(ModelAdmin):
+    list_display = ['username', 'student_id', 'first_name', 'last_name', 'program', 'status', 'submitted_at']
+    list_filter = ['status', 'program', 'year_level']
+    search_fields = ['username', 'student_id', 'first_name', 'last_name', 'email']
+    readonly_fields = ['password_hash', 'submitted_at', 'reviewed_by', 'reviewed_at', 'approved_user']
+    actions = ['approve_registrations', 'reject_registrations']
+
+    def approve_registrations(self, request, queryset):
+        approved_count = 0
+        for reg in queryset.filter(status='pending'):
+            reg.approve(request.user)
+            approved_count += 1
+        self.message_user(request, f"Approved {approved_count} student registration(s).", level=messages.SUCCESS)
+    approve_registrations.short_description = "Approve selected pending registrations"
+
+    def reject_registrations(self, request, queryset):
+        rejected_count = 0
+        for reg in queryset.filter(status='pending'):
+            reg.reject(request.user, "Rejected via admin action.")
+            rejected_count += 1
+        self.message_user(request, f"Rejected {rejected_count} student registration(s).", level=messages.WARNING)
+    reject_registrations.short_description = "Reject selected pending registrations"
 
 @admin.register(RegistrationCode)
 class RegistrationCodeAdmin(ModelAdmin):

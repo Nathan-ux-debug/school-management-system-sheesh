@@ -1,0 +1,179 @@
+{% extends 'base_portal.html' %}
+{% block title %}Exams{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Online Exams & Quizzes</h2>
+    <p class="text-muted mb-0">
+        {% if is_teacher %}Create timed exams, build question banks, and grade attempts.
+        {% else %}View active, upcoming, and completed course exams.{% endif %}
+    </p>
+</div>
+
+{% if is_teacher %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Create New Exam</h5>
+            {% if sections %}
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Section</label>
+                    <select name="section_id" class="form-select form-select-sm" required>
+                        {% for sec in sections %}<option value="{{ sec.id }}">{{ sec }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Exam Title</label>
+                        <input type="text" name="title" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Type</label>
+                        <select name="exam_type" class="form-select form-select-sm">
+                            <option value="quiz">Quiz</option>
+                            <option value="midterm">Midterm</option>
+                            <option value="final">Final Exam</option>
+                            <option value="practice">Practice</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Open Window</label>
+                        <input type="datetime-local" name="start_time" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Close Window</label>
+                        <input type="datetime-local" name="end_time" class="form-control form-control-sm" required>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Duration (mins)</label>
+                        <input type="number" name="duration_minutes" value="60" min="1" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Passing Score (%)</label>
+                        <input type="number" step="0.01" name="passing_score" value="75.00" class="form-control form-control-sm" required>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Link Gradebook Assessment (optional)</label>
+                    <select name="assessment_id" class="form-select form-select-sm">
+                        <option value="">-- Not synced --</option>
+                        {% for a in assessments %}
+                        <option value="{{ a.id }}">{{ a.category.grading_system.section }} | {{ a.category.name }}: {{ a.title }} ({{ a.max_points }} pts)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Description / Instructions</label>
+                    <textarea name="description" rows="2" class="form-control form-control-sm"></textarea>
+                </div>
+                <div class="small mb-3">
+                    <div class="form-check"><input type="checkbox" name="shuffle_questions" id="sq" class="form-check-input" checked><label class="form-check-label" for="sq">Shuffle questions</label></div>
+                    <div class="form-check"><input type="checkbox" name="shuffle_options" id="so" class="form-check-input" checked><label class="form-check-label" for="so">Shuffle options</label></div>
+                    <div class="form-check"><input type="checkbox" name="show_results_immediately" id="sr" class="form-check-input" checked><label class="form-check-label" for="sr">Show results immediately</label></div>
+                    <div class="form-check"><input type="checkbox" name="allow_review" id="ar" class="form-check-input" checked><label class="form-check-label" for="ar">Allow answer review</label></div>
+                    <div class="form-check"><input type="checkbox" name="prevent_tab_switch" id="pts" class="form-check-input" checked><label class="form-check-label" for="pts">Track tab switches</label></div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Create Exam</button>
+            </form>
+            {% else %}
+                <p class="text-muted mb-0">No active sections assigned yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">My Exams</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Exam</th>
+                            <th>Window</th>
+                            <th>Status</th>
+                            <th class="text-end">Manage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ex in exams %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">
+                                    {{ ex.title }}
+                                    {% if ex.assessment %}<span class="badge bg-info text-dark ms-1">Synced: {{ ex.assessment.title }}</span>{% endif %}
+                                </div>
+                                <small class="text-muted">{{ ex.section }} | {{ ex.get_exam_type_display }} | {{ ex.duration_minutes }}m</small>
+                            </td>
+                            <td class="small">{{ ex.start_time|date:"M d H:i" }} - {{ ex.end_time|date:"M d H:i" }}</td>
+                            <td>
+                                {% if ex.is_published %}
+                                    <span class="badge bg-success">Published</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Draft</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{% url 'exam_builder' ex.id %}" class="btn btn-outline-primary btn-sm">Builder & Attempts</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted">No exams created yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row g-3">
+    {% for row in exam_rows %}
+    <div class="col-md-6">
+        <div class="sms-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <span class="fw-bold text-primary">{{ row.exam.section.course.course_code }} - {{ row.exam.get_exam_type_display }}</span>
+                    {% if row.attempt and row.attempt.status != 'in_progress' %}
+                        <span class="badge bg-success">Completed</span>
+                    {% elif row.exam.is_active %}
+                        <span class="badge bg-primary">Open Now</span>
+                    {% elif row.exam.is_upcoming %}
+                        <span class="badge bg-warning text-dark">Upcoming</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Closed</span>
+                    {% endif %}
+                </div>
+                <h5 class="fw-semibold">{{ row.exam.title }}</h5>
+                <p class="small text-muted mb-2">{{ row.exam.description }}</p>
+                <div class="small text-muted mb-3">
+                    Window: {{ row.exam.start_time|date:"M d, Y H:i" }} - {{ row.exam.end_time|date:"M d, Y H:i" }}<br>
+                    Duration: {{ row.exam.duration_minutes }} minutes | Total Points: {{ row.exam.total_points }}
+                </div>
+            </div>
+            <div>
+                {% if row.attempt and row.attempt.status != 'in_progress' %}
+                    <a href="{% url 'exam_result' row.attempt.id %}" class="btn btn-outline-success btn-sm">View Result</a>
+                {% elif row.exam.is_active %}
+                    <a href="{% url 'take_exam' row.exam.id %}" class="btn btn-primary btn-sm">
+                        {% if row.attempt %}Resume Exam{% else %}Start Exam{% endif %}
+                    </a>
+                {% else %}
+                    <button class="btn btn-secondary btn-sm" disabled>Not Available</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="sms-card p-4"><p class="text-muted mb-0">No published exams for your enrolled courses.</p></div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

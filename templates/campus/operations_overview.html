@@ -1,0 +1,40 @@
+{% extends 'base_portal.html' %}
+{% block title %}Campus Operations{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Campus Operations Overview</h2>
+    <p class="text-muted mb-0">Direct access to Clinic, Security, Maintenance, and Announcements portals.</p>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-3">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Clinic Visits</div>
+            <div class="sms-stat-value">{{ clinic_count }}</div>
+            <a href="{% url 'clinic_dashboard' %}" class="btn btn-outline-primary btn-sm mt-2">Open Clinic</a>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Security Logs</div>
+            <div class="sms-stat-value">{{ security_count }}</div>
+            <a href="{% url 'security_dashboard' %}" class="btn btn-outline-primary btn-sm mt-2">Open Security</a>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Open Tickets</div>
+            <div class="sms-stat-value text-warning">{{ open_tickets }}</div>
+            <a href="{% url 'maintenance_dashboard' %}" class="btn btn-outline-primary btn-sm mt-2">Open Maintenance</a>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Announcements</div>
+            <div class="sms-stat-value">{{ announcements_count }}</div>
+            <a href="{% url 'announcements_list' %}" class="btn btn-outline-primary btn-sm mt-2">Open Notices</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

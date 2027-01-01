@@ -1,0 +1,111 @@
+{% extends 'base_portal.html' %}
+{% block title %}Student Ledger & Billing{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Student Billing & Ledger</h2>
+        <p class="text-muted mb-0">{{ student.student_id }} &mdash; {{ student.program }} (Year {{ student.year_level }})</p>
+    </div>
+    <div class="text-end">
+        <span class="text-muted small d-block">Total Outstanding Balance</span>
+        <span class="fs-4 fw-bold {% if total_outstanding > 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ total_outstanding|floatformat:2 }}
+        </span>
+    </div>
+</div>
+
+{% if enroll_blocked or grades_blocked %}
+<div class="alert alert-warning mb-4">
+    <h6 class="fw-bold mb-2">Active Account Holds</h6>
+    <ul class="mb-0">
+        {% if enroll_blocked %}
+            <li><strong>Enrollment Blocked:</strong> {{ enroll_reason }}</li>
+        {% endif %}
+        {% if grades_blocked %}
+            <li><strong>Grades / Transcript Blocked:</strong> {{ grades_reason }}</li>
+        {% endif %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Term Invoices</h5>
+    {% if invoices %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Term</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Tuition</th>
+                        <th class="text-end">Misc</th>
+                        <th class="text-end">Discount</th>
+                        <th class="text-end">Net Total</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Balance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in invoices %}
+                    <tr>
+                        <td>{{ inv.school_year }} &mdash; {{ inv.get_semester_display }}</td>
+                        <td class="text-end">{{ inv.enrolled_units }}</td>
+                        <td class="text-end">{{ inv.tuition_amount|floatformat:2 }}</td>
+                        <td class="text-end">{{ inv.misc_amount|floatformat:2 }}</td>
+                        <td class="text-end">{{ inv.discount_amount|floatformat:2 }}</td>
+                        <td class="text-end fw-semibold">{{ inv.net_total|floatformat:2 }}</td>
+                        <td class="text-end">{{ inv.total_paid|floatformat:2 }}</td>
+                        <td class="text-end fw-bold {% if inv.balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ inv.balance|floatformat:2 }}
+                        </td>
+                        <td>
+                            <span class="badge {% if inv.status == 'paid' %}bg-success{% elif inv.status == 'partial' %}bg-warning text-dark{% elif inv.status == 'void' %}bg-secondary{% else %}bg-danger{% endif %}">
+                                {{ inv.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">No invoices have been generated for your account yet.</p>
+    {% endif %}
+</div>
+
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Payment History</h5>
+    {% if invoices %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Term</th>
+                        <th>Method</th>
+                        <th>Reference</th>
+                        <th class="text-end">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in invoices %}
+                        {% for pmt in inv.payments.all %}
+                        <tr>
+                            <td>{{ pmt.paid_at|date:"Y-m-d H:i" }}</td>
+                            <td>{{ inv.school_year }} S{{ inv.semester }}</td>
+                            <td>{{ pmt.get_payment_method_display }}</td>
+                            <td>{{ pmt.reference_number|default:"-" }}</td>
+                            <td class="text-end fw-semibold">{{ pmt.amount|floatformat:2 }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">No payments recorded yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

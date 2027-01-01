@@ -1,0 +1,165 @@
+{% extends 'base_portal.html' %}
+{% block title %}Exam Builder - {{ exam.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">{{ exam.title }}</h2>
+        <p class="text-muted mb-0">
+            {{ exam.section }} | {{ exam.duration_minutes }} mins | Total Points: {{ exam.total_points }} |
+            Status: <strong>{% if exam.is_published %}Published{% else %}Draft{% endif %}</strong>
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form method="post" class="d-flex gap-1 align-items-center">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="link_assessment">
+            <select name="assessment_id" class="form-select form-select-sm">
+                <option value="">-- Not synced to Gradebook --</option>
+                {% for a in section_assessments %}
+                <option value="{{ a.id }}" {% if exam.assessment_id == a.id %}selected{% endif %}>{{ a.category.name }}: {{ a.title }} ({{ a.max_points }} pts)</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline-info btn-sm">Link</button>
+        </form>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_publish">
+            <button type="submit" class="btn {% if exam.is_published %}btn-warning{% else %}btn-success{% endif %} btn-sm">
+                {% if exam.is_published %}Unpublish{% else %}Publish Exam{% endif %}
+            </button>
+        </form>
+        <a href="{% url 'exam_list' %}" class="btn btn-outline-secondary btn-sm">Back</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Add Question</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_question">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-7">
+                        <label class="form-label small fw-semibold">Type</label>
+                        <select name="question_type" id="qTypeSelect" class="form-select form-select-sm" onchange="toggleQuestionFields()">
+                            <option value="multiple_choice">Multiple Choice</option>
+                            <option value="true_false">True / False</option>
+                            <option value="fill_blank">Fill in the Blank</option>
+                            <option value="essay">Essay</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Points</label>
+                        <input type="number" step="0.01" name="points" value="1" class="form-control form-control-sm" required>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Question Text</label>
+                    <textarea name="question_text" rows="3" class="form-control form-control-sm" required></textarea>
+                </div>
+
+                <div id="mcqOptions" class="mb-3">
+                    <label class="form-label small fw-semibold">Options (select radio for correct answer)</label>
+                    {% for i in "1234" %}
+                    <div class="input-group input-group-sm mb-1">
+                        <div class="input-group-text">
+                            <input type="radio" name="correct_option" value="{{ i }}" {% if i == "1" %}checked{% endif %}>
+                        </div>
+                        <input type="text" name="option_{{ i }}" class="form-control" placeholder="Option {{ i }}">
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div id="tfOptions" class="mb-3" style="display:none;">
+                    <label class="form-label small fw-semibold">Correct Answer</label>
+                    <select name="tf_correct" class="form-select form-select-sm">
+                        <option value="True">True</option>
+                        <option value="False">False</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm w-100">Add Question</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Questions ({{ questions.count }})</h5>
+            {% for q in questions %}
+            <div class="border rounded p-3 mb-2">
+                <div class="d-flex justify-content-between">
+                    <span class="fw-semibold">Q{{ q.order }}. {{ q.question_text }}</span>
+                    <span class="badge bg-light text-dark border">{{ q.points }} pts</span>
+                </div>
+                <div class="small text-muted mb-1">{{ q.get_question_type_display }}</div>
+                {% if q.options.all %}
+                <ul class="small mb-0">
+                    {% for opt in q.options.all %}
+                    <li class="{% if opt.is_correct %}text-success fw-semibold{% endif %}">
+                        {{ opt.option_text }} {% if opt.is_correct %}(Correct){% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="text-muted small mb-0">No questions added yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Student Attempts ({{ attempts.count }})</h5>
+    {% for att in attempts %}
+    <div class="border rounded p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+            <div>
+                <strong>{{ att.student.get_full_name|default:att.student.username }}</strong>
+                <span class="badge bg-secondary ms-2">{{ att.get_status_display }}</span>
+                {% if att.tab_switches > 0 %}
+                    <span class="badge bg-danger ms-1">Tab Switches: {{ att.tab_switches }}</span>
+                {% endif %}
+            </div>
+            <div class="fw-bold">
+                Score: {{ att.score|default:"-" }} / {{ exam.total_points }} ({{ att.percentage|default:"-" }}%)
+            </div>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="grade_attempt">
+            <input type="hidden" name="attempt_id" value="{{ att.id }}">
+            {% for ans in att.answers.all %}
+                {% if ans.question.question_type in 'essay,fill_blank' %}
+                <div class="p-2 bg-light rounded mb-2">
+                    <div class="small fw-semibold">Q{{ ans.question.order }} ({{ ans.question.points }} pts): {{ ans.question.question_text }}</div>
+                    <div class="small my-1"><strong>Response:</strong> {{ ans.text_answer|default:"(No answer)" }}</div>
+                    <div class="row g-2">
+                        <div class="col-md-3"><input type="number" step="0.01" max="{{ ans.question.points }}" name="pts_{{ ans.id }}" value="{{ ans.points_earned|default:'' }}" class="form-control form-control-sm" placeholder="Points"></div>
+                        <div class="col-md-9"><input type="text" name="fb_{{ ans.id }}" value="{{ ans.feedback }}" class="form-control form-control-sm" placeholder="Feedback"></div>
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+            <button type="submit" class="btn btn-outline-success btn-sm">Save / Recalculate Score</button>
+            <a href="{% url 'exam_result' att.id %}" class="btn btn-outline-primary btn-sm">Full Attempt View</a>
+        </form>
+    </div>
+    {% empty %}
+    <p class="text-muted small mb-0">No student attempts yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleQuestionFields() {
+    const val = document.getElementById('qTypeSelect').value;
+    document.getElementById('mcqOptions').style.display = val === 'multiple_choice' ? 'block' : 'none';
+    document.getElementById('tfOptions').style.display = val === 'true_false' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

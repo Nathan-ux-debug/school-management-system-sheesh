@@ -1,0 +1,32 @@
+{% extends 'base_portal.html' %}
+{% block title %}Learning Hub{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Learning Hub</h2>
+    <p class="text-muted mb-0">Select a course section to access materials, assignments, and class discussions.</p>
+</div>
+
+<div class="row g-3">
+    {% for sec in sections %}
+    <div class="col-md-6">
+        <div class="sms-card sms-section-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="fw-bold text-primary mb-1">{{ sec.course.course_code }} - {{ sec.section_code }}</div>
+                <h5 class="fw-semibold mb-2">{{ sec.course.course_name }}</h5>
+                <p class="small text-muted mb-3">
+                    Instructor: {{ sec.teacher.user.get_full_name|default:"TBA" }} | {{ sec.schedule }}
+                </p>
+            </div>
+            <div>
+                <a href="{% url 'section_hub' sec.id %}" class="btn btn-primary btn-sm">Open Course Hub</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="sms-card p-4"><p class="text-muted mb-0">No course sections available.</p></div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

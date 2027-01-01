@@ -1,0 +1,42 @@
+{% extends 'base_portal.html' %}
+{% block title %}Gradebook & Grading Setup{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Grading & Gradebook</h2>
+    <p class="text-muted mb-0">Configure weighted categories, create assessments, and enter student grades.</p>
+</div>
+
+<div class="row g-3">
+    {% for row in section_rows %}
+    <div class="col-md-6">
+        <div class="sms-card sms-section-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <span class="fw-bold text-primary">{{ row.section.course.course_code }} - {{ row.section.section_code }}</span>
+                    {% if row.total_weight == 100 %}
+                        <span class="badge bg-success">100% Configured</span>
+                    {% elif row.grading_system %}
+                        <span class="badge bg-warning text-dark">Weight: {{ row.total_weight }}%</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not Configured</span>
+                    {% endif %}
+                </div>
+                <h5 class="fw-semibold">{{ row.section.course.course_name }}</h5>
+                <p class="small text-muted mb-3">
+                    {{ row.section.school_year }} (Sem {{ row.section.semester }}) | Enrolled: {{ row.section.enrolled_count }}
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'grading_setup' row.section.id %}" class="btn btn-outline-primary btn-sm">Configure Weights & Assessments</a>
+                <a href="{% url 'gradebook' row.section.id %}" class="btn btn-primary btn-sm">Open Gradebook</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="sms-card p-4"><p class="text-muted mb-0">No active sections assigned yet.</p></div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

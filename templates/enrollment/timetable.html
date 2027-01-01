@@ -1,0 +1,76 @@
+{% extends 'base_portal.html' %}
+{% block title %}{{ title_label|default:"Weekly Timetable" }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">{{ title_label|default:"Weekly Timetable" }}</h2>
+        <p class="text-muted mb-0">Structured weekly schedule by day, time slot, and assigned room.</p>
+    </div>
+    {% if request.user.user_type == 'student' %}
+        <a href="{% url 'enrollment_catalog' %}" class="btn btn-outline-primary btn-sm">Enrollment Catalog</a>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    {% for day in day_columns %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="sms-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                <h6 class="fw-bold mb-0">{{ day.label }}</h6>
+                <span class="badge bg-light text-dark border">{{ day.slots|length }} class{{ day.slots|length|pluralize:"es" }}</span>
+            </div>
+            {% for slot in day.slots %}
+            <div class="p-2 mb-2 rounded border bg-light">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="fw-semibold text-primary">
+                        {{ slot.section.course.course_code }} - {{ slot.section.section_code }}
+                    </div>
+                    <span class="badge bg-primary bg-opacity-75">
+                        {{ slot.start_time|time:"H:i" }} - {{ slot.end_time|time:"H:i" }}
+                    </span>
+                </div>
+                <div class="small text-dark mt-1">{{ slot.section.course.course_name }}</div>
+                <div class="small text-muted mt-1">
+                    Room: {{ slot.room.code|default:slot.section.room|default:"TBA" }}
+                    {% if slot.section.teacher %}
+                        &middot; {{ slot.section.teacher.user.get_full_name|default:slot.section.teacher.employee_id }}
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted small mb-0">No scheduled classes.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if legacy_sections %}
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Sections Without Structured Time Slots</h5>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Section</th>
+                    <th>Course</th>
+                    <th>Schedule</th>
+                    <th>Room</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sec in legacy_sections %}
+                <tr>
+                    <td class="fw-semibold">{{ sec.course.course_code }} - {{ sec.section_code }}</td>
+                    <td>{{ sec.course.course_name }}</td>
+                    <td>{{ sec.schedule }}</td>
+                    <td>{{ sec.room|default:"TBA" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

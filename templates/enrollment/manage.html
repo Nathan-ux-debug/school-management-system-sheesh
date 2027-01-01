@@ -1,0 +1,276 @@
+{% extends 'base_portal.html' %}
+{% block title %}Enrollment & Course Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Courses, Sections & Enrollment Management</h2>
+        <p class="text-muted mb-0">Create courses, open sections, assign faculty, and manage student enrollments.</p>
+    </div>
+    <a href="{% url 'student_timetable' %}" class="btn btn-outline-primary btn-sm">Master Timetable</a>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Add New Course</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_course">
+                <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label small">Code</label>{{ course_form.course_code }}</div>
+                    <div class="col-md-8"><label class="form-label small">Course Name</label>{{ course_form.course_name }}</div>
+                    <div class="col-md-4"><label class="form-label small">Units</label>{{ course_form.units }}</div>
+                    <div class="col-md-8"><label class="form-label small">Department</label>{{ course_form.department }}</div>
+                    <div class="col-12"><label class="form-label small">Description</label>{{ course_form.description }}</div>
+                    <div class="col-12"><label class="form-label small">Prerequisites</label>{{ course_form.prerequisites }}</div>
+                    <div class="col-12 form-check ms-2 mt-2">
+                        {{ course_form.is_active }} <label class="form-check-label small">Active</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm mt-3">Create Course</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Open New Section</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_section">
+                <div class="row g-2">
+                    <div class="col-md-8"><label class="form-label small">Course</label>{{ section_form.course }}</div>
+                    <div class="col-md-4"><label class="form-label small">Section Code</label>{{ section_form.section_code }}</div>
+                    <div class="col-md-6"><label class="form-label small">Teacher</label>{{ section_form.teacher }}</div>
+                    <div class="col-md-3"><label class="form-label small">School Year</label>{{ section_form.school_year }}</div>
+                    <div class="col-md-3"><label class="form-label small">Semester</label>{{ section_form.semester }}</div>
+                    <div class="col-md-6"><label class="form-label small">Schedule</label>{{ section_form.schedule }}</div>
+                    <div class="col-md-3"><label class="form-label small">Room</label>{{ section_form.room }}</div>
+                    <div class="col-md-3"><label class="form-label small">Capacity</label>{{ section_form.max_students }}</div>
+                    <div class="col-12 form-check ms-2 mt-2">
+                        {{ section_form.is_active }} <label class="form-check-label small">Active</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success btn-sm mt-3">Create Section</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Manual Student Enrollment</h5>
+    <form method="post" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="manual_enroll">
+        <div class="col-md-4">
+            <label class="form-label small">Student</label>
+            <select name="student_id" class="form-select" required>
+                {% for st in students %}
+                    <option value="{{ st.id }}">{{ st.student_id }} - {{ st.user.get_full_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small">Section</label>
+            <select name="section_id" class="form-select" required>
+                {% for sec in sections %}
+                    <option value="{{ sec.id }}">{{ sec }} ({{ sec.enrolled_count }}/{{ sec.max_students }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <div class="form-check">
+                <input type="checkbox" name="override" id="overrideCheck" class="form-check-input">
+                <label class="form-check-label small" for="overrideCheck">Override checks</label>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Enroll</button>
+        </div>
+    </form>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Active & Past Sections</h5>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Section</th>
+                    <th>Teacher</th>
+                    <th>Term</th>
+                    <th>Schedule & Room</th>
+                    <th>Capacity</th>
+                    <th class="text-end">Roster</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sec in sections %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ sec.course.course_code }} - {{ sec.section_code }}</div>
+                        <small class="text-muted">{{ sec.course.course_name }}</small>
+                    </td>
+                    <td>{{ sec.teacher.user.get_full_name|default:"Unassigned" }}</td>
+                    <td>{{ sec.school_year }} / Sem {{ sec.semester }}</td>
+                    <td>{{ sec.schedule }} ({{ sec.room|default:"TBA" }})</td>
+                    <td>{{ sec.enrolled_count }} / {{ sec.max_students }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'section_roster' sec.id %}" class="btn btn-outline-primary btn-sm">View Roster</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-muted">No sections created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Add Academic Term</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_term">
+                <div class="row g-2">
+                    <div class="col-md-6"><label class="form-label small">School Year</label>{{ term_form.school_year }}</div>
+                    <div class="col-md-6"><label class="form-label small">Semester</label>{{ term_form.semester }}</div>
+                    <div class="col-12"><label class="form-label small">Label</label>{{ term_form.name }}</div>
+                    <div class="col-md-6"><label class="form-label small">Start Date</label>{{ term_form.start_date }}</div>
+                    <div class="col-md-6"><label class="form-label small">End Date</label>{{ term_form.end_date }}</div>
+                    <div class="col-6 form-check ms-2 mt-2">
+                        {{ term_form.is_current }} <label class="form-check-label small">Current Term</label>
+                    </div>
+                    <div class="col-6 form-check ms-2 mt-2">
+                        {{ term_form.is_enrollment_open }} <label class="form-check-label small">Enrollment Open</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm mt-3">Save Term</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Add Room</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_room">
+                <div class="row g-2">
+                    <div class="col-md-5"><label class="form-label small">Code</label>{{ room_form.code }}</div>
+                    <div class="col-md-7"><label class="form-label small">Name</label>{{ room_form.name }}</div>
+                    <div class="col-md-6"><label class="form-label small">Building</label>{{ room_form.building }}</div>
+                    <div class="col-md-3"><label class="form-label small">Capacity</label>{{ room_form.capacity }}</div>
+                    <div class="col-md-3"><label class="form-label small">Type</label>{{ room_form.room_type }}</div>
+                    <div class="col-12 form-check ms-2 mt-2">
+                        {{ room_form.is_active }} <label class="form-check-label small">Active</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm mt-3">Create Room</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Add Schedule Slot</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_slot">
+                {% if slot_form.non_field_errors %}
+                    <div class="alert alert-danger py-2 small">{{ slot_form.non_field_errors }}</div>
+                {% endif %}
+                <div class="row g-2">
+                    <div class="col-12"><label class="form-label small">Section</label>{{ slot_form.section }}</div>
+                    <div class="col-md-6"><label class="form-label small">Day</label>{{ slot_form.day_of_week }}</div>
+                    <div class="col-md-6"><label class="form-label small">Room</label>{{ slot_form.room }}</div>
+                    <div class="col-md-6"><label class="form-label small">Start Time</label>{{ slot_form.start_time }}</div>
+                    <div class="col-md-6"><label class="form-label small">End Time</label>{{ slot_form.end_time }}</div>
+                </div>
+                <button type="submit" class="btn btn-outline-success btn-sm mt-3">Add Slot</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Structured Section Schedule Slots</h5>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Section</th>
+                    <th>Day</th>
+                    <th>Time</th>
+                    <th>Room</th>
+                    <th>Teacher</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sl in schedule_slots %}
+                <tr>
+                    <td class="fw-semibold">{{ sl.section }}</td>
+                    <td>{{ sl.get_day_of_week_display }}</td>
+                    <td>{{ sl.start_time|time:"H:i" }} - {{ sl.end_time|time:"H:i" }}</td>
+                    <td>{{ sl.room.code|default:"TBA" }}</td>
+                    <td>{{ sl.section.teacher.user.get_full_name|default:"Unassigned" }}</td>
+                    <td class="text-end">
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_slot">
+                            <input type="hidden" name="slot_id" value="{{ sl.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-muted">No structured schedule slots yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Recent Enrollments</h5>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Student</th>
+                    <th>Section</th>
+                    <th>Status</th>
+                    <th>Final Grade</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in recent_enrollments %}
+                <tr>
+                    <td>{{ e.student.student_id }} - {{ e.student.user.get_full_name }}</td>
+                    <td>{{ e.section }}</td>
+                    <td><span class="badge bg-secondary">{{ e.get_status_display }}</span></td>
+                    <td>{{ e.final_grade|default:"-" }}</td>
+                    <td class="text-end">
+                        {% if e.status == 'enrolled' %}
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="drop_enrollment">
+                            <input type="hidden" name="enrollment_id" value="{{ e.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Drop</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-muted">No enrollments yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,8 +1,8 @@
 import uuid
-from django.utils import timezone
 from datetime import timedelta
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 class User(AbstractUser):
@@ -21,6 +21,9 @@ class User(AbstractUser):
         ('security', 'Security Guard'),
         ('maintenance', 'Maintenance Staff'),
         ('clinic', 'Clinic Staff'),
+
+        # Parent / Guardian
+        ('guardian', 'Parent / Guardian'),
     )
     
     user_type = models.CharField(max_length=20, choices=USER_TYPES)
@@ -39,9 +42,18 @@ class User(AbstractUser):
         db_table = 'users'
         verbose_name = _('User')
         verbose_name_plural = _('Users')
+        indexes = [
+            models.Index(fields=['user_type', 'is_active']),
+        ]
     
     def __str__(self):
         return f"{self.get_full_name()} ({self.get_user_type_display()})"
+
+    def has_role(self, *roles):
+        """Return True if the user matches any of the specified roles or is superuser."""
+        if self.is_superuser and ('system_admin' in roles or 'admin' in roles):
+            return True
+        return self.user_type in roles
 
 
 # ============================================
@@ -68,9 +80,32 @@ class StudentProfile(models.Model):
         db_table = 'student_profiles'
         verbose_name = 'Student Profile'
         verbose_name_plural = 'Student Profiles'
+        indexes = [
+            models.Index(fields=['program', 'year_level', 'is_active']),
+        ]
     
     def __str__(self):
         return f"{self.student_id} - {self.user.get_full_name()}"
+
+
+class GuardianProfile(models.Model):
+    """Parent or guardian profile linked to one or more students."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='guardian_profile')
+    relationship = models.CharField(max_length=50, default='Parent')
+    students = models.ManyToManyField(StudentProfile, related_name='guardians', blank=True)
+
+    can_view_grades = models.BooleanField(default=True)
+    can_view_attendance = models.BooleanField(default=True)
+    can_view_finance = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'guardian_profiles'
+        verbose_name = 'Guardian Profile'
+        verbose_name_plural = 'Guardian Profiles'
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username} ({self.relationship})"
 
 
 class TeacherProfile(models.Model):
@@ -324,34 +359,46 @@ class PendingRegistration(models.Model):
     class Meta:
         db_table = 'pending_registrations'
         ordering = ['-submitted_at']
+        indexes = [
+            models.Index(fields=['status', '-submitted_at']),
+        ]
     
     def __str__(self):
         return f"{self.username} - {self.status}"
     
     def approve(self, approved_by):
-        user = User.objects.create(
-            username=self.username, email=self.email,
-            first_name=self.first_name, last_name=self.last_name,
-            password=self.password_hash, user_type='student',
-            phone_number=self.phone_number, date_of_birth=self.date_of_birth,
-            address=self.address, profile_picture=self.profile_picture, is_active=True
-        )
-        StudentProfile.objects.create(
-            user=user, student_id=self.student_id, program=self.program,
-            year_level=self.year_level, semester=self.semester,
-            guardian_name=self.guardian_name, guardian_phone=self.guardian_phone,
-            enrollment_date=timezone.now().date(), is_active=True
-        )
-        self.registration_code.status = 'used'
-        self.registration_code.used_by = user
-        self.registration_code.used_at = timezone.now()
-        self.registration_code.save()
-        self.status = 'approved'
-        self.reviewed_by = approved_by
-        self.reviewed_at = timezone.now()
-        self.approved_user = user
-        self.save()
-        return user
+        """Create the student User and StudentProfile and mark code/request approved."""
+        with transaction.atomic():
+            locked = PendingRegistration.objects.select_for_update().get(pk=self.pk)
+            if locked.status != 'pending':
+                raise ValueError('Registration is not pending.')
+            user = User.objects.create(
+                username=locked.username, email=locked.email,
+                first_name=locked.first_name, last_name=locked.last_name,
+                password=locked.password_hash, user_type='student',
+                phone_number=locked.phone_number, date_of_birth=locked.date_of_birth,
+                address=locked.address, profile_picture=locked.profile_picture, is_active=True
+            )
+            StudentProfile.objects.create(
+                user=user, student_id=locked.student_id, program=locked.program,
+                year_level=locked.year_level, semester=locked.semester,
+                guardian_name=locked.guardian_name, guardian_phone=locked.guardian_phone,
+                enrollment_date=timezone.now().date(), is_active=True
+            )
+            locked.registration_code.status = 'used'
+            locked.registration_code.used_by = user
+            locked.registration_code.used_at = timezone.now()
+            locked.registration_code.save()
+            locked.status = 'approved'
+            locked.reviewed_by = approved_by
+            locked.reviewed_at = timezone.now()
+            locked.approved_user = user
+            locked.save()
+            self.status = locked.status
+            self.reviewed_by = locked.reviewed_by
+            self.reviewed_at = locked.reviewed_at
+            self.approved_user = locked.approved_user
+            return user
     
     def reject(self, rejected_by, reason):
         self.status = 'rejected'

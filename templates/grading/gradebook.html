@@ -1,0 +1,91 @@
+{% extends 'base_portal.html' %}
+{% block title %}Gradebook - {{ section }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Gradebook: {{ section }}</h2>
+        <p class="text-muted mb-0">{{ section.course.course_name }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="?export=csv" class="btn btn-outline-success btn-sm">Export CSV</a>
+        <a href="{% url 'grading_setup' section.id %}" class="btn btn-outline-primary btn-sm">Setup</a>
+        <a href="{% url 'grading_teacher_home' %}" class="btn btn-outline-secondary btn-sm">Back</a>
+    </div>
+</div>
+
+{% if not assessments %}
+<div class="sms-card p-4">
+    <p class="text-muted mb-2">No assessments configured for this section yet.</p>
+    <a href="{% url 'grading_setup' section.id %}" class="btn btn-primary btn-sm">Configure Categories & Assessments</a>
+</div>
+{% else %}
+<div class="sms-card p-4">
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_grades">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h5 class="fw-bold mb-0">Scores ({{ rows|length }} students)</h5>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm">Save Grades</button>
+                <button type="submit" form="publishFinalsForm" class="btn btn-success btn-sm">Publish Final Grades</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        {% for a in assessments %}
+                            <th style="min-width: 150px;">
+                                <div class="small fw-bold">{{ a.title }}</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ a.category.name }} / {{ a.max_points }} pts</div>
+                            </th>
+                        {% endfor %}
+                        <th>Weighted %</th>
+                        <th>Letter</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ row.enrollment.student.user.get_full_name }}</div>
+                            <small class="text-muted">{{ row.enrollment.student.student_id }}</small>
+                        </td>
+                        {% for cell in row.cells %}
+                        <td>
+                            <input type="number" step="0.01" min="0" max="{{ cell.assessment.max_points }}"
+                                   name="score_{{ row.enrollment.id }}_{{ cell.assessment.id }}"
+                                   value="{% if cell.grade and cell.grade.score is not None %}{{ cell.grade.score }}{% endif %}"
+                                   class="form-control form-control-sm mb-1" placeholder="Score">
+                            <div class="d-flex align-items-center gap-1">
+                                <input type="checkbox" name="late_{{ row.enrollment.id }}_{{ cell.assessment.id }}"
+                                       class="form-check-input" {% if cell.grade and cell.grade.is_late %}checked{% endif %} title="Mark Late">
+                                <input type="text" name="feedback_{{ row.enrollment.id }}_{{ cell.assessment.id }}"
+                                       value="{% if cell.grade %}{{ cell.grade.feedback }}{% endif %}"
+                                       class="form-control form-control-sm" placeholder="Feedback">
+                            </div>
+                        </td>
+                        {% endfor %}
+                        <td class="fw-bold">{% if row.summary.final_percentage is not None %}{{ row.summary.final_percentage }}%{% else %}-{% endif %}</td>
+                        <td><span class="badge bg-primary">{{ row.summary.letter }}</span></td>
+                        <td>
+                            <span class="badge {% if row.summary.remarks == 'Passed' %}bg-success{% elif row.summary.remarks == 'Failed' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ row.summary.remarks }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+    <form id="publishFinalsForm" method="post" class="d-none">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="publish_finals">
+    </form>
+</div>
+{% endif %}
+{% endblock %}

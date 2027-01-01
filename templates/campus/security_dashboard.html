@@ -1,0 +1,80 @@
+{% extends 'base_portal.html' %}
+{% block title %}Security Portal{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Campus Security & Gate Log</h2>
+    <p class="text-muted mb-0">Verify school IDs, track visitors, and record gate/incident logs.</p>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-2">ID / Biometric Verification</h5>
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-8"><input type="text" name="verify_id" value="{{ query_id }}" class="form-control" placeholder="Enter Student ID, Username, or Biometric ID..."></div>
+        <div class="col-md-4"><button type="submit" class="btn btn-primary w-100">Verify Identity</button></div>
+    </form>
+    {% if query_id %}
+        <div class="mt-3">
+            {% if verified_user %}
+                <div class="alert alert-success mb-0">
+                    <strong>Verified:</strong> {{ verified_user.get_full_name|default:verified_user.username }}
+                    ({{ verified_user.get_user_type_display }}) — Status: {% if verified_user.is_active %}Active{% else %}Inactive{% endif %}
+                </div>
+            {% else %}
+                <div class="alert alert-danger mb-0">No active user matched "{{ query_id }}".</div>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Record Security Log</h5>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <label class="form-label small">Log Type</label>
+                    <select name="log_type" class="form-select form-select-sm">
+                        <option value="visitor">Visitor Entry</option>
+                        <option value="id_check">ID Verification</option>
+                        <option value="late_entry">After-Hours / Late Entry</option>
+                        <option value="incident">Security Incident</option>
+                    </select>
+                </div>
+                <div class="mb-2"><label class="form-label small">Person Name *</label><input type="text" name="person_name" class="form-control form-control-sm" required></div>
+                <div class="mb-2"><label class="form-label small">ID / Plate Number</label><input type="text" name="id_number" class="form-control form-control-sm"></div>
+                <div class="mb-2"><label class="form-label small">Gate / Location</label><input type="text" name="location" value="Main Gate" class="form-control form-control-sm"></div>
+                <div class="mb-3"><label class="form-label small">Purpose / Details *</label><textarea name="details" rows="2" class="form-control form-control-sm" required></textarea></div>
+                <button type="submit" class="btn btn-primary w-100">Record Entry</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Recent Gate & Security Logs</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Type</th><th>Person</th><th>Location</th><th>Details</th><th>Time</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for l in logs %}
+                        <tr>
+                            <td><span class="badge bg-secondary">{{ l.get_log_type_display }}</span></td>
+                            <td><div class="fw-semibold">{{ l.person_name }}</div><small class="text-muted">{{ l.id_number }}</small></td>
+                            <td class="small">{{ l.location }}</td>
+                            <td class="small">{{ l.details|truncatechars:60 }}</td>
+                            <td class="small text-muted">{{ l.logged_at|date:"M d H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-muted">No logs recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

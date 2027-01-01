@@ -1,0 +1,64 @@
+{% extends 'base_portal.html' %}
+{% block title %}Exam Result - {{ attempt.exam.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Exam Result: {{ attempt.exam.title }}</h2>
+        <p class="text-muted mb-0">Student: {{ attempt.student.get_full_name|default:attempt.student.username }} | Status: {{ attempt.get_status_display }}</p>
+    </div>
+    <a href="{% url 'exam_list' %}" class="btn btn-outline-secondary btn-sm">Back to Exams</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Score</div>
+            <div class="sms-stat-value">
+                {% if show_score %}{{ attempt.score|default:"0" }} / {{ attempt.exam.total_points }}{% else %}Pending{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Percentage</div>
+            <div class="sms-stat-value">
+                {% if show_score %}{{ attempt.percentage|default:"0" }}%{% else %}-{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Time Spent</div>
+            <div class="sms-stat-value">{{ attempt.time_spent_minutes }}m</div>
+        </div>
+    </div>
+</div>
+
+{% if can_review %}
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Answer Review</h5>
+    {% for ans in answers %}
+    <div class="border rounded p-3 mb-2">
+        <div class="d-flex justify-content-between mb-1">
+            <strong>Q{{ ans.question.order }}. {{ ans.question.question_text }}</strong>
+            {% if show_score %}
+                <span class="badge {% if ans.is_correct %}bg-success{% elif ans.is_correct == False %}bg-danger{% else %}bg-secondary{% endif %}">
+                    {{ ans.points_earned|default:"0" }} / {{ ans.question.points }}
+                </span>
+            {% endif %}
+        </div>
+        <div class="small">
+            Your Answer:
+            {% if ans.selected_option %}{{ ans.selected_option.option_text }}
+            {% elif ans.text_answer %}{{ ans.text_answer }}
+            {% else %}<span class="text-muted">(Blank)</span>{% endif %}
+        </div>
+        {% if ans.feedback %}
+            <div class="small text-muted mt-1">Feedback: {{ ans.feedback }}</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

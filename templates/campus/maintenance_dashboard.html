@@ -1,0 +1,93 @@
+{% extends 'base_portal.html' %}
+{% block title %}Maintenance Work Orders{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Facilities & Maintenance Work Orders</h2>
+    <p class="text-muted mb-0">Report facility issues and track repair status across campus buildings.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Report Maintenance Issue</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_ticket">
+                <div class="mb-2"><label class="form-label small">Title *</label><input type="text" name="title" class="form-control form-control-sm" required></div>
+                <div class="mb-2"><label class="form-label small">Building / Room *</label><input type="text" name="location" class="form-control form-control-sm" required></div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small">Category</label>
+                        <select name="category" class="form-select form-select-sm">
+                            <option value="general">General Repair</option>
+                            <option value="electrical">Electrical</option>
+                            <option value="plumbing">Plumbing</option>
+                            <option value="hvac">HVAC</option>
+                            <option value="it_av">IT / AV</option>
+                            <option value="janitorial">Janitorial</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Priority</label>
+                        <select name="priority" class="form-select form-select-sm">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="urgent">Urgent</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3"><label class="form-label small">Description *</label><textarea name="description" rows="3" class="form-control form-control-sm" required></textarea></div>
+                <button type="submit" class="btn btn-primary w-100">Submit Ticket</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Work Orders</h5>
+            {% for t in tickets %}
+            <div class="border rounded p-3 mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                    <div>
+                        <span class="fw-bold">{{ t.title }}</span>
+                        <span class="badge bg-light text-dark border ms-1">{{ t.location }}</span>
+                        <span class="badge bg-secondary ms-1">{{ t.get_category_display }}</span>
+                    </div>
+                    <div>
+                        <span class="badge {% if t.priority == 'urgent' %}bg-danger{% elif t.priority == 'high' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                            {{ t.get_priority_display }}
+                        </span>
+                        <span class="badge {% if t.status == 'resolved' %}bg-success{% elif t.status == 'in_progress' %}bg-primary{% else %}bg-secondary{% endif %}">
+                            {{ t.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                <p class="small mb-2">{{ t.description }}</p>
+                {% if is_maintenance %}
+                <form method="post" class="row g-2 align-items-center">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_ticket">
+                    <input type="hidden" name="ticket_id" value="{{ t.id }}">
+                    <div class="col-md-3">
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="open" {% if t.status == 'open' %}selected{% endif %}>Open</option>
+                            <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                            <option value="resolved" {% if t.status == 'resolved' %}selected{% endif %}>Resolved</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7"><input type="text" name="resolution_notes" value="{{ t.resolution_notes }}" class="form-control form-control-sm" placeholder="Resolution notes..."></div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-outline-success btn-sm w-100">Update</button></div>
+                </form>
+                {% elif t.resolution_notes %}
+                    <div class="small text-muted">Notes: {{ t.resolution_notes }}</div>
+                {% endif %}
+            </div>
+            {% empty %}
+                <p class="text-muted mb-0">No maintenance tickets yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

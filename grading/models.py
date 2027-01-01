@@ -75,6 +75,9 @@ class Assessment(models.Model):
     class Meta:
         db_table = 'assessments'
         ordering = ['due_date']
+        indexes = [
+            models.Index(fields=['category', 'is_published', 'due_date']),
+        ]
     
     def __str__(self):
         return f"{self.category.name} - {self.title}"

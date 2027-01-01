@@ -22,6 +22,9 @@ class AttendanceSession(models.Model):
         db_table = 'attendance_sessions'
         ordering = ['-date', '-start_time']
         unique_together = ['section', 'date', 'start_time']
+        indexes = [
+            models.Index(fields=['section', '-date']),
+        ]
     
     def __str__(self):
         return f"{self.section} - {self.date} {self.start_time}"
@@ -64,6 +67,9 @@ class AttendanceRecord(models.Model):
         db_table = 'attendance_records'
         unique_together = ['session', 'enrollment']
         ordering = ['session', 'enrollment__student__student_id']
+        indexes = [
+            models.Index(fields=['enrollment', 'status']),
+        ]
     
     def __str__(self):
         return f"{self.enrollment.student.student_id} - {self.session.date} - {self.status}"

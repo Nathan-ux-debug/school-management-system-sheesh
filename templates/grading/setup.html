@@ -1,0 +1,134 @@
+{% extends 'base_portal.html' %}
+{% block title %}Grading Setup - {{ section }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Grading Setup: {{ section }}</h2>
+        <p class="text-muted mb-0">{{ section.course.course_name }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'gradebook' section.id %}" class="btn btn-primary btn-sm">Open Gradebook</a>
+        <a href="{% url 'grading_teacher_home' %}" class="btn btn-outline-secondary btn-sm">Back</a>
+    </div>
+</div>
+
+{% if total_weight != 100 %}
+<div class="alert alert-warning">
+    Category weights currently total <strong>{{ total_weight }}%</strong>. Weights should sum to <strong>100%</strong> for standard weighted final grades.
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Policy & Scale</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_settings">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Passing Grade (%)</label>
+                    <input type="number" step="0.01" name="passing_grade" value="{{ gs.passing_grade }}" class="form-control" required>
+                </div>
+                <div class="form-check mb-2">
+                    <input type="checkbox" name="late_penalty_enabled" id="latePen" class="form-check-input" {% if gs.late_penalty_enabled %}checked{% endif %}>
+                    <label class="form-check-label small" for="latePen">Enable Late Submission Penalty</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Late Penalty (%)</label>
+                    <input type="number" step="0.01" name="late_penalty_percentage" value="{{ gs.late_penalty_percentage }}" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Grading Scale (JSON)</label>
+                    <textarea name="grading_scale" rows="3" class="form-control font-monospace small">{{ gs.grading_scale }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save Policy</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Assessment Categories (Total: {{ total_weight }}%)</h5>
+            <form method="post" class="row g-2 mb-3 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_category">
+                <div class="col-md-5">
+                    <label class="form-label small">Category Name</label>
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., Quizzes, Midterm" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Weight (%)</label>
+                    <input type="number" step="0.01" name="weight" class="form-control form-control-sm" placeholder="25" required>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-success btn-sm w-100">Add Category</button>
+                </div>
+            </form>
+
+            <div class="list-group mb-3">
+                {% for cat in categories %}
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="fw-semibold">{{ cat.name }}</span>
+                        <span class="badge bg-primary ms-2">{{ cat.weight }}%</span>
+                        <div class="small text-muted">{{ cat.assessments.count }} assessment(s)</div>
+                    </div>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_category">
+                        <input type="hidden" name="category_id" value="{{ cat.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Delete category and its assessments?');">Delete</button>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No categories added yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if categories %}
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Create Assessment</h5>
+    <form method="post" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_assessment">
+        <div class="col-md-3">
+            <label class="form-label small">Category</label>
+            <select name="category_id" class="form-select form-select-sm" required>
+                {% for cat in categories %}
+                    <option value="{{ cat.id }}">{{ cat.name }} ({{ cat.weight }}%)</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small">Title</label>
+            <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g., Quiz 1" required>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Max Points</label>
+            <input type="number" step="0.01" name="max_points" value="100" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Due Date</label>
+            <input type="datetime-local" name="due_date" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-6">
+            <div class="form-check form-check-inline">
+                <input type="checkbox" name="is_published" id="pubCheck" class="form-check-input" checked>
+                <label class="form-check-label small" for="pubCheck">Publish to students</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input type="checkbox" name="allow_late_submission" id="lateCheck" class="form-check-input" checked>
+                <label class="form-check-label small" for="lateCheck">Allow late</label>
+            </div>
+        </div>
+        <div class="col-md-6 text-end">
+            <button type="submit" class="btn btn-primary btn-sm">Add Assessment</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

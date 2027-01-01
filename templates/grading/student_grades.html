@@ -1,0 +1,103 @@
+{% extends 'base_portal.html' %}
+{% block title %}Grades & Transcript{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Academic Grades & Transcript</h2>
+        <p class="text-muted mb-0">
+            {{ student.student_id }} | {{ student.user.get_full_name }} | {{ student.program }} (Year {{ student.year_level }})
+        </p>
+    </div>
+    <div class="d-flex gap-2 no-print">
+        {% if grades_blocked %}
+            <button class="btn btn-outline-danger btn-sm" disabled>CSV Blocked (Hold)</button>
+        {% else %}
+            <a href="?export=csv" class="btn btn-outline-success btn-sm">Download CSV</a>
+            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">Print Transcript</button>
+        {% endif %}
+    </div>
+</div>
+
+{% if grades_blocked %}
+<div class="alert alert-danger no-print" role="alert">
+    <strong>Financial / Account Hold Active:</strong> {{ grades_reason }} Transcript viewing and official CSV export are disabled until this hold is resolved.
+</div>
+{% else %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Cumulative GPA (4.0)</div>
+            <div class="sms-stat-value">{{ gpa|default:"N/A" }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Courses Tracked</div>
+            <div class="sms-stat-value">{{ course_reports|length }}</div>
+        </div>
+    </div>
+</div>
+
+{% for item in course_reports %}
+<div class="sms-card p-4 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h5 class="fw-bold mb-0">{{ item.enrollment.section.course.course_code }} - {{ item.enrollment.section.course.course_name }}</h5>
+            <small class="text-muted">
+                {{ item.enrollment.section.school_year }} (Sem {{ item.enrollment.section.semester }}) |
+                {{ item.enrollment.section.course.units }} units |
+                Instructor: {{ item.enrollment.section.teacher.user.get_full_name|default:"TBA" }}
+            </small>
+        </div>
+        <div class="text-end">
+            {% if item.summary.final_percentage is not None %}
+                <span class="badge bg-primary fs-6">{{ item.summary.final_percentage }}% ({{ item.summary.letter }})</span>
+                <span class="badge {% if item.summary.remarks == 'Passed' %}bg-success{% else %}bg-danger{% endif %} ms-1">{{ item.summary.remarks }}</span>
+            {% else %}
+                <span class="badge bg-secondary">In Progress</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if item.grades %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Category</th>
+                    <th>Assessment</th>
+                    <th>Score</th>
+                    <th>%</th>
+                    <th>Status</th>
+                    <th>Feedback</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in item.grades %}
+                <tr>
+                    <td>{{ g.assessment.category.name }} ({{ g.assessment.category.weight }}%)</td>
+                    <td>{{ g.assessment.title }}</td>
+                    <td>{{ g.score|default:"-" }} / {{ g.assessment.max_points }}</td>
+                    <td>{% if g.percentage is not None %}{{ g.percentage|floatformat:1 }}%{% else %}-{% endif %}</td>
+                    <td>
+                        {% if g.is_late %}<span class="badge bg-warning text-dark">Late</span>
+                        {% else %}<span class="badge bg-success bg-opacity-75">On Time</span>{% endif %}
+                    </td>
+                    <td class="small text-muted">{{ g.feedback|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-muted small mb-0">No published assessment scores yet.</p>
+    {% endif %}
+</div>
+{% empty %}
+<div class="sms-card p-4">
+    <p class="text-muted mb-0">No course grade records yet.</p>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

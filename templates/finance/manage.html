@@ -1,0 +1,251 @@
+{% extends 'base_portal.html' %}
+{% block title %}Finance & Billing Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Finance, Billing & Account Holds</h2>
+        <p class="text-muted mb-0">Configure fee schedules, generate term invoices, record payments, and manage student holds.</p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Create Fee Schedule</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_schedule">
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small">Program</label>
+                        <input type="text" name="program" class="form-control form-control-sm" placeholder="BSCS" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Year Level</label>
+                        <input type="number" name="year_level" class="form-control form-control-sm" min="1" value="1" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Semester</label>
+                        <select name="semester" class="form-select form-select-sm" required>
+                            {% for val, label in semester_choices %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">School Year (optional)</label>
+                        <input type="text" name="school_year" class="form-control form-control-sm" placeholder="2026-2027">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Tuition / Unit</label>
+                        <input type="number" step="0.01" min="0" name="tuition_per_unit" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Misc Amount</label>
+                        <input type="number" step="0.01" min="0" name="misc_amount" class="form-control form-control-sm" value="0.00" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm mt-3">Save Schedule</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Generate Term Invoice</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="generate_invoice">
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small">Student</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            {% for st in students %}
+                                <option value="{{ st.id }}">{{ st.student_id }} - {{ st.user.get_full_name }} ({{ st.program }} Y{{ st.year_level }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">School Year</label>
+                        <input type="text" name="school_year" class="form-control form-control-sm" placeholder="2026-2027" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Semester</label>
+                        <select name="semester" class="form-select form-select-sm" required>
+                            {% for val, label in semester_choices %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success btn-sm mt-3">Generate Invoice</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Record Payment</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="record_payment">
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small">Invoice</label>
+                        <select name="invoice_id" class="form-select form-select-sm" required>
+                            {% for inv in invoices %}
+                                {% if inv.status != 'paid' and inv.status != 'void' %}
+                                    <option value="{{ inv.id }}">{{ inv.student.student_id }} ({{ inv.school_year }} S{{ inv.semester }}) - Bal: {{ inv.balance|floatformat:2 }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Amount</label>
+                        <input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Method</label>
+                        <select name="payment_method" class="form-select form-select-sm">
+                            {% for val, label in payment_methods %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Reference #</label>
+                        <input type="text" name="reference_number" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm mt-3">Post Payment</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Place Account Hold</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="place_hold">
+                <div class="row g-2">
+                    <div class="col-md-7">
+                        <label class="form-label small">Student</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            {% for st in students %}
+                                <option value="{{ st.id }}">{{ st.student_id }} - {{ st.user.get_full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small">Hold Type</label>
+                        <select name="hold_type" class="form-select form-select-sm">
+                            {% for val, label in hold_types %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Reason</label>
+                        <input type="text" name="reason" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-6 form-check ms-2 mt-2">
+                        <input type="checkbox" name="blocks_enrollment" id="blkEnroll" class="form-check-input" checked>
+                        <label class="form-check-label small" for="blkEnroll">Blocks Enrollment</label>
+                    </div>
+                    <div class="col-5 form-check mt-2">
+                        <input type="checkbox" name="blocks_grades" id="blkGrades" class="form-check-input" checked>
+                        <label class="form-check-label small" for="blkGrades">Blocks Grades</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-warning btn-sm mt-3">Place Hold</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Active Account Holds</h5>
+    {% if active_holds %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Type</th>
+                        <th>Reason</th>
+                        <th>Blocks</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hold in active_holds %}
+                    <tr>
+                        <td>{{ hold.student.student_id }} - {{ hold.student.user.get_full_name }}</td>
+                        <td>{{ hold.get_hold_type_display }}</td>
+                        <td>{{ hold.reason }}</td>
+                        <td>
+                            {% if hold.blocks_enrollment %}<span class="badge bg-danger">Enrollment</span>{% endif %}
+                            {% if hold.blocks_grades %}<span class="badge bg-warning text-dark">Grades</span>{% endif %}
+                        </td>
+                        <td>
+                            <form method="post" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="resolve_hold">
+                                <input type="hidden" name="hold_id" value="{{ hold.id }}">
+                                <button type="submit" class="btn btn-outline-success btn-sm">Resolve</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">No active account holds.</p>
+    {% endif %}
+</div>
+
+<div class="sms-card p-4">
+    <h5 class="fw-bold mb-3">Recent Invoices</h5>
+    {% if invoices %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Term</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Net Total</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Balance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in invoices %}
+                    <tr>
+                        <td>{{ inv.student.student_id }} - {{ inv.student.user.get_full_name }}</td>
+                        <td>{{ inv.school_year }} S{{ inv.semester }}</td>
+                        <td class="text-end">{{ inv.enrolled_units }}</td>
+                        <td class="text-end">{{ inv.net_total|floatformat:2 }}</td>
+                        <td class="text-end">{{ inv.total_paid|floatformat:2 }}</td>
+                        <td class="text-end fw-bold">{{ inv.balance|floatformat:2 }}</td>
+                        <td>
+                            <span class="badge {% if inv.status == 'paid' %}bg-success{% elif inv.status == 'partial' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                {{ inv.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">No invoices recorded yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends 'base_portal.html' %}
+{% block title %}Announcements{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">School & Course Announcements</h2>
+    <p class="text-muted mb-0">Official notices from administration, department heads, and instructors.</p>
+</div>
+
+{% if can_post %}
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Publish Announcement</h5>
+    <form method="post" class="row g-2">
+        {% csrf_token %}
+        <div class="col-md-5"><input type="text" name="title" class="form-control form-control-sm" placeholder="Announcement title *" required></div>
+        <div class="col-md-3">
+            <select name="audience" class="form-select form-select-sm">
+                <option value="all">Entire School</option>
+                <option value="students">Students Only</option>
+                <option value="teachers">Faculty Only</option>
+                <option value="staff">Staff Only</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <select name="section_id" class="form-select form-select-sm">
+                <option value="">School-wide (No specific section)</option>
+                {% for sec in sections %}<option value="{{ sec.id }}">{{ sec }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-12"><textarea name="body" rows="2" class="form-control form-control-sm" placeholder="Write announcement details..." required></textarea></div>
+        <div class="col-md-6 d-flex align-items-center">
+            <div class="form-check">
+                <input type="checkbox" name="is_pinned" id="pinAnn" class="form-check-input">
+                <label class="form-check-label small" for="pinAnn">Pin announcement</label>
+            </div>
+        </div>
+        <div class="col-md-6 text-end"><button type="submit" class="btn btn-primary btn-sm">Publish</button></div>
+    </form>
+</div>
+{% endif %}
+
+{% for a in announcements %}
+<div class="sms-card p-4 mb-3">
+    <div class="d-flex justify-content-between align-items-start mb-1">
+        <h5 class="fw-bold mb-0">
+            {% if a.is_pinned %}<span class="badge bg-warning text-dark me-1">Pinned</span>{% endif %}
+            {{ a.title }}
+        </h5>
+        <span class="badge bg-light text-dark border">
+            {% if a.section %}{{ a.section }}{% else %}{{ a.get_audience_display }}{% endif %}
+        </span>
+    </div>
+    <p class="mb-2">{{ a.body }}</p>
+    <small class="text-muted">Posted by {{ a.author.get_full_name|default:"Administration" }} on {{ a.created_at|date:"M d, Y H:i" }}</small>
+</div>
+{% empty %}
+<div class="sms-card p-4"><p class="text-muted mb-0">No announcements posted yet.</p></div>
+{% endfor %}
+{% endblock %}

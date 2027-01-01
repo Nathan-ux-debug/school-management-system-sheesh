@@ -1,0 +1,124 @@
+{% extends 'base_portal.html' %}
+{% block title %}Course Enrollment{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Course Enrollment</h2>
+        <p class="text-muted mb-0">Browse available sections, verify prerequisites, and manage your current load.</p>
+    </div>
+    <span class="badge bg-primary fs-6">Enrolled Courses: {{ my_enrollments.count }}</span>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">My Current Schedule</h5>
+    {% if my_enrollments %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Course</th>
+                        <th>Section</th>
+                        <th>Units</th>
+                        <th>Schedule</th>
+                        <th>Room</th>
+                        <th>Instructor</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in my_enrollments %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ e.section.course.course_code }}</div>
+                            <small class="text-muted">{{ e.section.course.course_name }}</small>
+                        </td>
+                        <td>{{ e.section.section_code }}</td>
+                        <td>{{ e.section.course.units }}</td>
+                        <td>{{ e.section.schedule }}</td>
+                        <td>{{ e.section.room|default:"TBA" }}</td>
+                        <td>{{ e.section.teacher.user.get_full_name|default:"TBA" }}</td>
+                        <td class="text-end">
+                            <form method="post" action="{% url 'student_drop' e.id %}" class="d-inline" onsubmit="return confirm('Drop {{ e.section.course.course_code }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Drop</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'includes/pagination.html' %}
+    {% else %}
+        <p class="text-muted mb-0">You are not enrolled in any active courses yet.</p>
+    {% endif %}
+</div>
+
+<div class="sms-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h5 class="fw-bold mb-0">Available Course Sections</h5>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search code or title" style="width: 220px;">
+            <select name="department" class="form-select form-select-sm" style="width: 180px;">
+                <option value="">All Departments</option>
+                {% for d in departments %}
+                    <option value="{{ d }}" {% if d == selected_dept %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if query or selected_dept %}
+                <a href="{% url 'enrollment_catalog' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if section_rows %}
+        <div class="row g-3">
+            {% for row in section_rows %}
+            <div class="col-md-6">
+                <div class="sms-card sms-section-card p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <span class="fw-bold text-primary">{{ row.section.course.course_code }} - {{ row.section.section_code }}</span>
+                            <span class="badge bg-light text-dark border">{{ row.section.course.units }} units</span>
+                        </div>
+                        <h6 class="fw-semibold mb-2">{{ row.section.course.course_name }}</h6>
+                        <div class="small text-muted mb-2">
+                            <div>Department: {{ row.section.course.department }} | {{ row.section.school_year }} (Sem {{ row.section.semester }})</div>
+                            <div>Instructor: {{ row.section.teacher.user.get_full_name|default:"TBA" }}</div>
+                            <div>Schedule: {{ row.section.schedule }} | Room: {{ row.section.room|default:"TBA" }}</div>
+                            <div>Slots: {{ row.section.enrolled_count }} / {{ row.section.max_students }}</div>
+                            {% if row.section.course.prerequisites.all %}
+                                <div>Prerequisites:
+                                    {% for pre in row.section.course.prerequisites.all %}
+                                        <span class="badge bg-secondary bg-opacity-25 text-dark">{{ pre.course_code }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="pt-2 border-top d-flex justify-content-between align-items-center">
+                        {% if row.is_enrolled %}
+                            <span class="badge bg-success">Enrolled</span>
+                        {% elif row.eligible %}
+                            <span class="text-success small fw-medium">Eligible to enroll</span>
+                            <form method="post" action="{% url 'student_enroll' row.section.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">Enroll</button>
+                            </form>
+                        {% else %}
+                            <span class="text-danger small">{{ row.reason }}</span>
+                            <button class="btn btn-secondary btn-sm" disabled>Unavailable</button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% include 'includes/pagination.html' %}
+    {% else %}
+        <p class="text-muted mb-0">No active course sections match your search.</p>
+    {% endif %}
+</div>
+{% endblock %}

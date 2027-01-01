@@ -1,0 +1,50 @@
+{% extends 'base_portal.html' %}
+{% block title %}System Admin Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">School Administration Portal</h2>
+        <p class="text-muted mb-0">System-wide overview and direct links to every administrative workflow.</p>
+    </div>
+    <a href="/admin/" class="btn btn-dark btn-sm">Open Django Unfold Admin</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Users</div><div class="sms-stat-value">{{ total_users }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Pending Regs</div><div class="sms-stat-value text-warning">{{ pending_regs_count }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Courses</div><div class="sms-stat-value">{{ active_courses }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Sections</div><div class="sms-stat-value">{{ active_sections }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Enrollments</div><div class="sms-stat-value">{{ active_enrollments }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="sms-stat-card"><div class="sms-stat-label">Open Tickets</div><div class="sms-stat-value text-danger">{{ open_tickets }}</div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Quick Workflows</h5>
+            <div class="d-grid gap-2">
+                <a href="{% url 'registrar_dashboard' %}" class="btn btn-outline-primary text-start">Approve Registrations & Issue Codes</a>
+                <a href="{% url 'enrollment_manage' %}" class="btn btn-outline-primary text-start">Manage Courses, Sections & Enrollments</a>
+                <a href="{% url 'attendance_teacher_home' %}" class="btn btn-outline-primary text-start">View & Manage Attendance Sessions</a>
+                <a href="{% url 'grading_teacher_home' %}" class="btn btn-outline-primary text-start">Inspect Grading & Gradebooks</a>
+                <a href="{% url 'campus_operations' %}" class="btn btn-outline-secondary text-start">Clinic, Security & Maintenance Operations</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Accounts by Role</h5>
+            <ul class="list-group list-group-flush">
+                {% for row in role_counts %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-capitalize">{{ row.user_type|default:"Unassigned" }}</span>
+                    <span class="badge bg-primary">{{ row.total }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

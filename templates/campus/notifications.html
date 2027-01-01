@@ -1,0 +1,54 @@
+{% extends 'base_portal.html' %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">
+            Notifications
+            {% if unread_count %}
+            <span class="badge bg-primary ms-2">{{ unread_count }} unread</span>
+            {% endif %}
+        </h2>
+        <p class="text-muted mb-0">Your recent campus, academic, and account updates.</p>
+    </div>
+    {% if unread_count %}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mark_all_read">
+        <button type="submit" class="btn btn-outline-primary btn-sm">Mark All as Read</button>
+    </form>
+    {% endif %}
+</div>
+
+{% for n in notifications %}
+<div class="sms-card p-4 mb-3 {% if not n.is_read %}border-start border-primary border-4{% endif %}">
+    <div class="d-flex justify-content-between align-items-start mb-1">
+        <h5 class="fw-bold mb-0">
+            {% if not n.is_read %}<span class="badge bg-primary me-1">New</span>{% endif %}
+            {{ n.title }}
+        </h5>
+        <span class="badge bg-light text-dark border">{{ n.get_category_display }}</span>
+    </div>
+    <p class="mb-2">{{ n.message }}</p>
+    <div class="d-flex justify-content-between align-items-center">
+        <small class="text-muted">{{ n.created_at|date:"M d, Y H:i" }}</small>
+        <div class="d-flex gap-2">
+            {% if n.link_url %}
+            <a href="{{ n.link_url }}" class="btn btn-sm btn-outline-secondary">Open</a>
+            {% endif %}
+            {% if not n.is_read %}
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="mark_read">
+                <input type="hidden" name="notification_id" value="{{ n.id }}">
+                <button type="submit" class="btn btn-sm btn-primary">Mark as Read</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% empty %}
+<div class="sms-card p-4"><p class="text-muted mb-0">You have no notifications.</p></div>
+{% endfor %}
+{% endblock %}

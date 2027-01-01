@@ -25,6 +25,13 @@ class Exam(models.Model):
     # Settings
     total_points = models.DecimalField(max_digits=7, decimal_places=2, default=100.00)
     passing_score = models.DecimalField(max_digits=5, decimal_places=2, default=75.00)
+    assessment = models.ForeignKey(
+        'grading.Assessment',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='linked_exams',
+    )
     
     # Security settings
     shuffle_questions = models.BooleanField(default=True)
@@ -45,6 +52,9 @@ class Exam(models.Model):
     class Meta:
         db_table = 'exams'
         ordering = ['-start_time']
+        indexes = [
+            models.Index(fields=['section', 'is_published', 'start_time']),
+        ]
     
     def __str__(self):
         return f"{self.section} - {self.title}"

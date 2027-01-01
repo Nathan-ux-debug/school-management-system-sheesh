@@ -1,0 +1,33 @@
+Local Development (SQLite WAL mode):
+1. Activate virtual environment:
+   .\venv\Scripts\Activate.ps1
+2. Ensure local gitignored .env exists with DJANGO_DEBUG=True and a random 64-character DJANGO_SECRET_KEY:
+   python -c "import secrets; print('DJANGO_DEBUG=True\nDJANGO_SECRET_KEY=' + secrets.token_urlsafe(48)[:64])" | Out-File -Encoding utf8 .env
+3. Run database migrations (and optionally seed demo data):
+   python manage.py migrate
+   python manage.py seed_demo_school
+4. Start the development server:
+   python manage.py runserver
+
+Production / Multi-User Setup (PostgreSQL 16 + Redis 7):
+1. Configure environment variables (or .env on non-Render hosts):
+   DJANGO_DEBUG=False
+   DJANGO_SECRET_KEY=<50+ character random string>
+   DJANGO_ALLOWED_HOSTS=your-domain.example.com
+   CSRF_TRUSTED_ORIGINS=https://your-domain.example.com
+   DATABASE_URL=postgresql://sms_user:sms_password@localhost:5432/school_management
+   REDIS_URL=redis://127.0.0.1:6379/1
+   USE_X_FORWARDED_FOR=True
+   SECURE_SSL_REDIRECT=True
+2. Start local PostgreSQL & Redis (optional via Docker):
+   docker compose up -d
+3. Collect static files, run migrations, and verify deployment checks:
+   python manage.py collectstatic --no-input
+   python manage.py migrate --no-input
+   python manage.py check --deploy
+4. Run the test suite:
+   python manage.py test -v 2
+
+Render Blueprint Deployment:
+- Connect the repository via Render Blueprint (render.yaml).
+- Build uses ./build.sh (LF line endings) and starts with Gunicorn, probing /healthz/.

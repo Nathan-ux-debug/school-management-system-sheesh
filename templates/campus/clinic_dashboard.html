@@ -1,0 +1,60 @@
+{% extends 'base_portal.html' %}
+{% block title %}Clinic Portal{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">School Clinic Log</h2>
+    <p class="text-muted mb-0">Record student/staff clinic visits, vitals, treatments, and dispositions.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Log New Visit</h5>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-2"><label class="form-label small">Student / Employee ID</label><input type="text" name="id_number" class="form-control form-control-sm" placeholder="Auto-fills registered student name if blank"></div>
+                <div class="mb-2"><label class="form-label small">Patient Name *</label><input type="text" name="patient_name" class="form-control form-control-sm" placeholder="Full name (optional if ID matches)"></div>
+                <div class="mb-2"><label class="form-label small">Chief Complaint *</label><input type="text" name="chief_complaint" class="form-control form-control-sm" required></div>
+                <div class="mb-2"><label class="form-label small">Vitals / Notes</label><input type="text" name="vitals_notes" class="form-control form-control-sm" placeholder="e.g., Temp 37.8C, BP 110/70"></div>
+                <div class="mb-2"><label class="form-label small">Treatment Given</label><textarea name="treatment_given" rows="2" class="form-control form-control-sm"></textarea></div>
+                <div class="mb-3">
+                    <label class="form-label small">Disposition</label>
+                    <select name="disposition" class="form-select form-select-sm">
+                        <option value="returned">Returned to Class</option>
+                        <option value="rested">Rested in Clinic</option>
+                        <option value="sent_home">Sent Home / Guardian Notified</option>
+                        <option value="referred">Referred to Hospital</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Save Clinic Visit</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Recent Visits</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Patient</th><th>Complaint</th><th>Disposition</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for v in visits %}
+                        <tr>
+                            <td><div class="fw-semibold">{{ v.patient_name }}</div><small class="text-muted">{{ v.id_number }}</small></td>
+                            <td><div>{{ v.chief_complaint }}</div><small class="text-muted">{{ v.treatment_given }}</small></td>
+                            <td><span class="badge bg-info text-dark">{{ v.get_disposition_display }}</span></td>
+                            <td class="small text-muted">{{ v.visited_at|date:"M d H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted">No clinic visits logged yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

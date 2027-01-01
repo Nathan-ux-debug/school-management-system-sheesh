@@ -1,0 +1,91 @@
+{% extends 'base_portal.html' %}
+{% block title %}Registrar Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Registrar Office Portal</h2>
+        <p class="text-muted mb-0">Approve pending student registrations and issue registration codes.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'registrar_roster' %}" class="btn btn-outline-primary btn-sm">Student Roster</a>
+        <a href="{% url 'enrollment_manage' %}" class="btn btn-primary btn-sm">Manage Enrollments</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Pending Student Registrations ({{ pending_regs.count }})</h5>
+            {% for reg in pending_regs %}
+            <div class="border rounded p-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <h6 class="fw-bold mb-0">{{ reg.first_name }} {{ reg.last_name }} ({{ reg.student_id }})</h6>
+                        <div class="small text-muted">
+                            Username: {{ reg.username }} | Email: {{ reg.email }}<br>
+                            Program: {{ reg.program }} (Year {{ reg.year_level }}, Sem {{ reg.semester }}) | Code: {{ reg.registration_code.code }}
+                        </div>
+                    </div>
+                    <small class="text-muted">{{ reg.submitted_at|date:"M d, Y H:i" }}</small>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="approve_reg">
+                        <input type="hidden" name="reg_id" value="{{ reg.id }}">
+                        <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                    </form>
+                    <form method="post" class="d-flex gap-1 flex-grow-1">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="reject_reg">
+                        <input type="hidden" name="reg_id" value="{{ reg.id }}">
+                        <input type="text" name="rejection_reason" class="form-control form-control-sm" placeholder="Rejection reason (optional)">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+                <p class="text-muted mb-0">No pending student registrations.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="sms-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Generate Registration Codes</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="generate_codes">
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label small">Count (1-25)</label><input type="number" name="count" value="1" min="1" max="25" class="form-control form-control-sm"></div>
+                    <div class="col-6"><label class="form-label small">Valid Days</label><input type="number" name="days_valid" value="30" min="1" max="365" class="form-control form-control-sm"></div>
+                </div>
+                <div class="mb-2"><label class="form-label small">Assigned Student Name (single code)</label><input type="text" name="assigned_to_name" class="form-control form-control-sm"></div>
+                <div class="mb-2"><label class="form-label small">Assigned Email (single code)</label><input type="email" name="assigned_email" class="form-control form-control-sm"></div>
+                <div class="mb-3"><label class="form-label small">Notes</label><input type="text" name="notes" class="form-control form-control-sm"></div>
+                <button type="submit" class="btn btn-primary btn-sm w-100">Generate Code(s)</button>
+            </form>
+        </div>
+
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Recent Registration Codes</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Code</th><th>Status</th><th>Assigned</th><th>Expires</th></tr></thead>
+                    <tbody>
+                        {% for c in codes %}
+                        <tr>
+                            <td class="font-monospace fw-bold">{{ c.code }}</td>
+                            <td><span class="badge {% if c.status == 'unused' %}bg-success{% elif c.status == 'used' %}bg-secondary{% else %}bg-danger{% endif %}">{{ c.get_status_display }}</span></td>
+                            <td class="small">{{ c.assigned_to_name|default:"-" }}</td>
+                            <td class="small text-muted">{{ c.expires_at|date:"M d, Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

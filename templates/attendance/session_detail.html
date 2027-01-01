@@ -1,0 +1,98 @@
+{% extends 'base_portal.html' %}
+{% block title %}Roll Call - {{ session.section }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Roll Call: {{ session.section }}</h2>
+        <p class="text-muted mb-0">{{ session.date }} | {{ session.start_time }} - {{ session.end_time }} {% if session.notes %}| {{ session.notes }}{% endif %}</p>
+    </div>
+    <a href="{% url 'attendance_teacher_home' %}" class="btn btn-outline-secondary btn-sm">Back to Sessions</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="sms-stat-card"><div class="sms-stat-label">Present</div><div class="sms-stat-value text-success">{{ counts.present }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="sms-stat-card"><div class="sms-stat-label">Late</div><div class="sms-stat-value text-warning">{{ counts.late }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="sms-stat-card"><div class="sms-stat-label">Absent</div><div class="sms-stat-value text-danger">{{ counts.absent }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="sms-stat-card"><div class="sms-stat-label">Excused</div><div class="sms-stat-value text-info">{{ counts.excused }}</div></div></div>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <h6 class="fw-bold mb-2">Quick ID / Biometric Check-In</h6>
+    <form method="post" class="row g-2 align-items-center">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="checkin">
+        <div class="col-md-8">
+            <input type="text" name="identifier" class="form-control" placeholder="Scan or type Student ID or Biometric ID..." required>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-success w-100">Check In Student</button>
+        </div>
+    </form>
+</div>
+
+<div class="sms-card p-4">
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_roll_call">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Class Roll ({{ records.count }} students)</h5>
+            <button type="submit" class="btn btn-primary">Save Roll Call</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Status</th>
+                        <th>Check-in</th>
+                        <th>Excuse Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td class="fw-semibold">{{ r.enrollment.student.student_id }}</td>
+                        <td>{{ r.enrollment.student.user.get_full_name }}</td>
+                        <td>
+                            <select name="status_{{ r.id }}" class="form-select form-select-sm" style="width: 140px;">
+                                <option value="present" {% if r.status == 'present' %}selected{% endif %}>Present</option>
+                                <option value="late" {% if r.status == 'late' %}selected{% endif %}>Late</option>
+                                <option value="absent" {% if r.status == 'absent' %}selected{% endif %}>Absent</option>
+                                <option value="excused" {% if r.status == 'excused' %}selected{% endif %}>Excused</option>
+                            </select>
+                        </td>
+                        <td class="small text-muted">
+                            {% if r.check_in_time %}{{ r.check_in_time|date:"H:i" }} ({{ r.get_check_in_method_display }}){% else %}-{% endif %}
+                        </td>
+                        <td>
+                            {% if r.excuse_note %}
+                                <div class="small">{{ r.excuse_note }}</div>
+                                {% if r.status != 'excused' %}
+                                    <button type="submit" form="approve-{{ r.id }}" class="btn btn-outline-info btn-sm mt-1">Approve Excuse</button>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-muted">No enrolled students in this section.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    {% for r in records %}
+        {% if r.excuse_note and r.status != 'excused' %}
+        <form id="approve-{{ r.id }}" method="post" class="d-none">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve_excuse">
+            <input type="hidden" name="record_id" value="{{ r.id }}">
+        </form>
+        {% endif %}
+    {% endfor %}
+</div>
+{% endblock %}

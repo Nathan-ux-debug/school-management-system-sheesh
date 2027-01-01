@@ -1,0 +1,83 @@
+{% extends 'base_portal.html' %}
+{% block title %}My Attendance{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">My Attendance Record</h2>
+    <p class="text-muted mb-0">Track attendance per course and submit excuse notes for absences or tardiness.</p>
+</div>
+
+{% for item in course_summaries %}
+<div class="sms-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h5 class="fw-bold mb-0">{{ item.enrollment.section.course.course_code }} - {{ item.enrollment.section.course.course_name }}</h5>
+            <small class="text-muted">Section {{ item.enrollment.section.section_code }} | Instructor: {{ item.enrollment.section.teacher.user.get_full_name|default:"TBA" }}</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge {% if item.low_attendance %}bg-danger{% else %}bg-success{% endif %} fs-6">
+                {{ item.rate }}% Attendance
+            </span>
+            {% if item.low_attendance %}
+                <span class="badge bg-warning text-dark">Below 80% Threshold</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3 text-center">
+        <div class="col-3"><div class="p-2 bg-light rounded"><div class="small text-muted">Present</div><div class="fw-bold text-success">{{ item.present }}</div></div></div>
+        <div class="col-3"><div class="p-2 bg-light rounded"><div class="small text-muted">Late</div><div class="fw-bold text-warning">{{ item.late }}</div></div></div>
+        <div class="col-3"><div class="p-2 bg-light rounded"><div class="small text-muted">Absent</div><div class="fw-bold text-danger">{{ item.absent }}</div></div></div>
+        <div class="col-3"><div class="p-2 bg-light rounded"><div class="small text-muted">Excused</div><div class="fw-bold text-info">{{ item.excused }}</div></div></div>
+    </div>
+
+    {% if item.records %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Excuse Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in item.records %}
+                <tr>
+                    <td>{{ r.session.date }}</td>
+                    <td>{{ r.session.start_time }} - {{ r.session.end_time }}</td>
+                    <td>
+                        <span class="badge {% if r.status == 'present' %}bg-success{% elif r.status == 'late' %}bg-warning text-dark{% elif r.status == 'excused' %}bg-info text-dark{% else %}bg-danger{% endif %}">
+                            {{ r.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if r.status in 'absent,late' %}
+                            <form method="post" class="d-flex gap-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="record_id" value="{{ r.id }}">
+                                <input type="text" name="excuse_note" value="{{ r.excuse_note }}" class="form-control form-control-sm" placeholder="Submit reason for review...">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Send</button>
+                            </form>
+                        {% elif r.excuse_note %}
+                            <span class="small text-muted">{{ r.excuse_note }}</span>
+                        {% else %}
+                            <span class="small text-muted">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-muted small mb-0">No class sessions recorded yet.</p>
+    {% endif %}
+</div>
+{% empty %}
+<div class="sms-card p-4">
+    <p class="text-muted mb-0">You are not enrolled in any courses yet.</p>
+</div>
+{% endfor %}
+{% endblock %}

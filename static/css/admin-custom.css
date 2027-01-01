@@ -1,0 +1,11 @@
+/* Custom styles for Django Unfold Admin */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+select,
+textarea {
+    border-color: rgb(209 213 219);
+}

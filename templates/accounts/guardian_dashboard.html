@@ -1,0 +1,84 @@
+{% extends 'base_portal.html' %}
+{% block title %}Parent / Guardian Dashboard{% endblock %}
+
+{% block content %}
+<div class="sms-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h2 class="fw-bold mb-1">Welcome, {{ guardian.user.get_full_name|default:guardian.user.username }}</h2>
+            <p class="text-muted mb-0">
+                Parent / Guardian Portal &mdash; Relationship: <strong>{{ guardian.relationship }}</strong>
+            </p>
+        </div>
+        <span class="badge bg-info text-dark">{{ children_data|length }} Linked Student{{ children_data|length|pluralize }}</span>
+    </div>
+</div>
+
+{% if children_data %}
+<div class="row g-4">
+    {% for item in children_data %}
+    <div class="col-lg-6">
+        <div class="sms-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h4 class="fw-bold mb-1">{{ item.student.user.get_full_name|default:item.student.user.username }}</h4>
+                        <div class="small text-muted">
+                            ID: <strong>{{ item.student.student_id }}</strong> |
+                            {{ item.student.program }} &mdash; Year {{ item.student.year_level }}, Sem {{ item.student.semester }}
+                        </div>
+                    </div>
+                    <a href="{% url 'guardian_child_detail' item.student.id %}" class="btn btn-primary btn-sm">View Details</a>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="sms-stat-card">
+                            <div class="sms-stat-label">Enrolled</div>
+                            <div class="sms-stat-value">{{ item.enrollments|length }}</div>
+                        </div>
+                    </div>
+                    {% if guardian.can_view_attendance %}
+                    <div class="col-4">
+                        <div class="sms-stat-card">
+                            <div class="sms-stat-label">Attendance</div>
+                            <div class="sms-stat-value {% if item.total_sessions and item.attendance_percentage < 80 %}text-danger{% endif %}">
+                                {{ item.attendance_percentage }}%
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if guardian.can_view_grades %}
+                    <div class="col-4">
+                        <div class="sms-stat-card">
+                            <div class="sms-stat-label">GPA</div>
+                            <div class="sms-stat-value">{{ item.gpa|default:"-" }}</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <h6 class="fw-bold mb-2">Active Enrollments</h6>
+                {% if item.enrollments %}
+                <ul class="list-group list-group-flush mb-3">
+                    {% for e in item.enrollments %}
+                    <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+                        <span><strong>{{ e.section.course.course_code }}</strong> - {{ e.section.course.course_name }}</span>
+                        <span class="small text-muted">{{ e.section.schedule }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted small mb-0">No active enrollments.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="sms-card p-4">
+    <p class="text-muted mb-0">No students are currently linked to your guardian account. Please contact the Registrar.</p>
+</div>
+{% endif %}
+{% endblock %}

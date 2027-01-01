@@ -1,0 +1,170 @@
+{% extends 'base_portal.html' %}
+{% block title %}{{ student.user.get_full_name|default:student.student_id }} - Guardian View{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'guardian_dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Back to Guardian Dashboard</a>
+</div>
+
+<div class="sms-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h2 class="fw-bold mb-1">{{ student.user.get_full_name|default:student.user.username }}</h2>
+            <p class="text-muted mb-0">
+                Student ID: <strong>{{ student.student_id }}</strong> |
+                {{ student.program }} &mdash; Year {{ student.year_level }}, Sem {{ student.semester }}
+            </p>
+        </div>
+        <span class="badge bg-primary">{{ guardian.relationship }} View</span>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Enrolled Courses</div>
+            <div class="sms-stat-value">{{ enrollments|length }}</div>
+        </div>
+    </div>
+    {% if guardian.can_view_attendance %}
+    <div class="col-6 col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Attendance Rate</div>
+            <div class="sms-stat-value {% if total_sessions and attendance_percentage < 80 %}text-danger{% endif %}">
+                {{ attendance_percentage }}%
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if guardian.can_view_grades %}
+    <div class="col-6 col-md-4">
+        <div class="sms-stat-card">
+            <div class="sms-stat-label">Cumulative GPA</div>
+            <div class="sms-stat-value">{{ gpa|default:"-" }}</div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="sms-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Active Enrollments</h5>
+            {% for e in enrollments %}
+            <div class="border rounded p-3 mb-2">
+                <div class="fw-bold text-primary">{{ e.section.course.course_code }} - {{ e.section.section_code }}</div>
+                <div class="fw-semibold">{{ e.section.course.course_name }}</div>
+                <div class="small text-muted">
+                    {{ e.section.teacher.user.get_full_name|default:"TBA" }} | {{ e.section.schedule }} ({{ e.section.room|default:"TBA" }})
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted mb-0">No active enrollments.</p>
+            {% endfor %}
+        </div>
+
+        {% if guardian.can_view_grades %}
+        <div class="sms-card p-4">
+            <h5 class="fw-bold mb-3">Published Grades</h5>
+            {% if grades %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Course</th><th>Assessment</th><th>Score</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for grade in grades|slice:":12" %}
+                        <tr>
+                            <td>{{ grade.enrollment.section.course.course_code }}</td>
+                            <td>{{ grade.assessment.title }}</td>
+                            <td>{{ grade.score }} / {{ grade.assessment.max_points }}</td>
+                            <td>
+                                {% if grade.is_late %}<span class="badge bg-warning text-dark">Late</span>
+                                {% else %}<span class="badge bg-success bg-opacity-75">On Time</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No published grades yet.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+        {% if guardian.can_view_attendance %}
+        <div class="sms-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Recent Attendance</h5>
+            <p class="small text-muted mb-2">{{ attended_count }} of {{ total_sessions }} session(s) attended.</p>
+            {% if recent_attendance %}
+            <ul class="list-group list-group-flush">
+                {% for rec in recent_attendance %}
+                <li class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ rec.session.section.course.course_code }}</div>
+                        <div class="small text-muted">{{ rec.session.date }}</div>
+                    </div>
+                    <span class="badge {% if rec.status == 'present' %}bg-success{% elif rec.status == 'late' %}bg-warning text-dark{% elif rec.status == 'excused' %}bg-info text-dark{% else %}bg-danger{% endif %}">
+                        {{ rec.get_status_display }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted small mb-0">No attendance records yet.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if guardian.can_view_finance %}
+        <div class="sms-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Finance & Billing</h5>
+                <span class="badge {% if outstanding_balance > 0 %}bg-danger{% else %}bg-success{% endif %}">
+                    Balance Due: {{ outstanding_balance|floatformat:2 }}
+                </span>
+            </div>
+
+            {% if active_holds %}
+            <div class="alert alert-warning py-2 px-3 mb-3">
+                <div class="fw-bold small mb-1">Active Account Holds</div>
+                <ul class="small mb-0 ps-3">
+                    {% for hold in active_holds %}
+                    <li><strong>{{ hold.get_hold_type_display }}:</strong> {{ hold.reason }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if open_invoices %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Term</th><th>Status</th><th class="text-end">Balance</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for inv in open_invoices %}
+                        <tr>
+                            <td>{{ inv.school_year }} S{{ inv.semester }}</td>
+                            <td>
+                                <span class="badge {% if inv.status == 'partial' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                    {{ inv.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-end fw-semibold">{{ inv.balance|floatformat:2 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No unpaid or partial invoices.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
