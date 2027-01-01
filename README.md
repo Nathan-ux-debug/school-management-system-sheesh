@@ -46,17 +46,18 @@ A full-stack Django 6.0 school management platform covering academic administrat
 
 ## Production & Render Deployment
 
-### 1-Click Render Blueprint (`render.yaml`)
+### 1-Click Render Blueprint (`render.yaml` + Neon PostgreSQL)
 
-1. Push this repository to GitHub/GitLab.
-2. In the Render Dashboard, choose **New + -> Blueprint** and select your repository.
-3. Render reads `render.yaml` and provisions:
-   - Managed PostgreSQL database (`school-db`) wired to `DATABASE_URL`.
-   - Python 3.13.1 web service (`school-management-system`) building with `./build.sh` and starting with:
+1. Create a PostgreSQL database in [Neon](https://neon.tech) and copy its **pooled** connection string (`postgresql://...sslmode=require`).
+2. Push this repository to GitHub/GitLab.
+3. In the Render Dashboard, choose **New + -> Blueprint** and select your repository.
+4. Render reads `render.yaml` and provisions:
+   - Python 3.13.1 web service (`school-management-system`) building with `./build.sh` (which runs `collectstatic` and `migrate --no-input` against Neon) and starting with:
      `gunicorn school_system.wsgi:application --bind 0.0.0.0:$PORT --workers ${WEB_CONCURRENCY:-2}`
+   - Prompts you for `DATABASE_URL` (`sync: false`) — paste your Neon pooled connection string.
    - Health check probe on `/healthz/` returning HTTP 200 `{"status": "ok"}`.
-   - Auto-generated `DJANGO_SECRET_KEY` and secure defaults (`DJANGO_DEBUG=False`, `USE_X_FORWARDED_FOR=True`, `SECURE_SSL_REDIRECT=True`).
-4. Optional: set `SEED_DEMO_ON_BUILD=true` in the Render service environment for an initial demo environment, then reset to `False`.
+   - Auto-generated `DJANGO_SECRET_KEY` and secure defaults (`DJANGO_DEBUG=False`, `USE_X_FORWARDED_FOR=True`, `SECURE_SSL_REDIRECT=True`, `DB_CONN_MAX_AGE=60`).
+5. Optional: set `SEED_DEMO_ON_BUILD=true` in the Render service environment for an initial demo environment, then reset to `False`.
 
 ### Manual Render / Linux Deployment
 

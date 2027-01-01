@@ -1,9 +1,3 @@
-databases:
-  - name: school-db
-    databaseName: school_management
-    user: school_management_user
-    plan: free
-
 services:
   - type: web
     name: school-management-system
@@ -14,9 +8,9 @@ services:
     healthCheckPath: /healthz/
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: school-db
-          property: connectionString
+        sync: false
+      - key: DB_CONN_MAX_AGE
+        value: "60"
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG
